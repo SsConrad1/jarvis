@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis</title>
+<style>
+body{margin:0;padding:16px;background:#07111f;color:#dff6ff;font-family:sans-serif;text-align:center}
+#mic{width:150px;height:150px;border-radius:50%;border:4px solid #2fd0ff;background:#0d2236;color:#dff6ff;font-size:20px;margin:20px}
+#log{text-align:left}
+#log p{background:#0d2236;padding:10px;border-radius:10px}
+</style>
+</head>
+<body>
+<h1>JARVIS</h1>
+<button id="mic">Konuş</button><br>
+<button id="reset">API anahtarını değiştir</button>
+<div id="log"></div>
+<script>
+const $=id=>document.getElementById(id);
+const history=[];
+function add(t){const p=document.createElement('p');p.textContent=t;$('log').prepend(p)}
+function getKey(){
+  let k=localStorage.getItem('key');
+  if(!k){k=(prompt('Gemini API anahtarını yapıştır:')||'').trim();if(k)localStorage.setItem('key',k)}
+  return k;
+}
+$('reset').onclick=()=>{localStorage.removeItem('key');getKey()};
+async function ask(text){
+  add('Sen: '+text);
+  const key=getKey(); if(!key)return;
+  const contents=[...history,{role:'user',parts:[{text}]}];
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({
+        systemInstruction:{parts:[{text:'Adın Jarvis. Türkçe, kısa ve kibar cevap ver. Düz metin kullan.'}]},
+        contents
+      })
+    });
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error?.message||r.status);
+    const a=d.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'Cevap alamadım.';
+    history.push(contents.at(-1),{role:'model',parts:[{text:a}]});
+    add('Jarvis: '+a);
+    const u=new SpeechSynthesisUtterance(a);u.lang='tr-TR';speechSynthesis.speak(u);
+  }catch(e){add('Hata: '+e.message)}
+}
+$('mic').onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){add('Bu tarayıcı ses tanımayı desteklemiyor. Chrome kullan.');return}
+  if(!getKey())return;
+  speechSynthesis.cancel();
+  const rec=new SR();rec.lang='tr-TR';
+  rec.onstart=()=>$('mic').textContent='Dinliyorum';
+  rec.onend=()=>$('mic').textContent='Konuş';
+  rec.onerror=e=>add('Mikrofon hatası: '+e.error);
+  rec.onresult=e=>ask(e.results[0][0].transcript);
+  rec.start();
+};
+</script>
+</body>
+</html>
