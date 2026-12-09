@@ -30,9 +30,12 @@ async function ask(text){
   add('Sen: '+text);
   const key=getKey(); if(!key)return;
   const contents=[...history,{role:'user',parts:[{text}]}];
+  add('Jarvis düşünüyor...');
+  const waiting=$('log').firstChild;
   try{
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{
       method:'POST',
+      signal:AbortSignal.timeout(60000),
       headers:{'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify({
         systemInstruction:{parts:[{text:'Adın Jarvis. Türkçe, kısa ve kibar cevap ver. Düz metin kullan.'}]},
@@ -46,6 +49,7 @@ async function ask(text){
     add('Jarvis: '+a);
     const u=new SpeechSynthesisUtterance(a);u.lang='tr-TR';speechSynthesis.speak(u);
   }catch(e){add('Hata: '+e.message)}
+  finally{waiting.remove()}
 }
 $('mic').onclick=()=>{
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
