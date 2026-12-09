@@ -14,7 +14,8 @@ body{margin:0;padding:16px;background:#07111f;color:#dff6ff;font-family:sans-ser
 <body>
 <h1>JARVIS</h1>
 <button id="mic">Konuş</button><br>
-<button id="reset">API anahtarını değiştir</button>
+<button id="reset">API anahtarını değiştir</button><br><br>
+<select id="voice"></select> <button id="test">Sesi dene</button>
 <div id="log"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -25,6 +26,24 @@ function getKey(){
   if(!k){k=(prompt('Gemini API anahtarını yapıştır:')||'').trim();if(k)localStorage.setItem('key',k)}
   return k;
 }
+function loadVoices(){
+  const vs=speechSynthesis.getVoices();
+  const saved=localStorage.getItem('voice');
+  const sorted=[...vs].sort((a,b)=>(b.lang.startsWith('tr')-a.lang.startsWith('tr'))||a.name.localeCompare(b.name));
+  $('voice').innerHTML='';
+  sorted.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';if(v.name===saved)o.selected=true;$('voice').appendChild(o)});
+}
+speechSynthesis.onvoiceschanged=loadVoices;loadVoices();
+$('voice').onchange=()=>localStorage.setItem('voice',$('voice').value);
+function speak(text){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  const v=speechSynthesis.getVoices().find(x=>x.name===$('voice').value);
+  if(v){u.voice=v;u.lang=v.lang}else u.lang='tr-TR';
+  u.pitch=0.75;u.rate=0.95;
+  speechSynthesis.speak(u);
+}
+$('test').onclick=()=>speak('Merhaba, ben Jarvis. Emrinizdeyim efendim.');
 $('reset').onclick=()=>{localStorage.removeItem('key');getKey()};
 async function ask(text){
   add('Sen: '+text);
@@ -47,7 +66,7 @@ async function ask(text){
     const a=d.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'Cevap alamadım.';
     history.push(contents.at(-1),{role:'model',parts:[{text:a}]});
     add('Jarvis: '+a);
-    const u=new SpeechSynthesisUtterance(a);u.lang='tr-TR';speechSynthesis.speak(u);
+    speak(a);
   }catch(e){add('Hata: '+e.message)}
   finally{waiting.remove()}
 }
